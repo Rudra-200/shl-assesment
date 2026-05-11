@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHL Assessment Recommender</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --bg-user-msg: #2563eb;
+            --bg-bot-msg: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.3);
+            --border: rgba(148, 163, 184, 0.1);
+            --success: #10b981;
+            --radius: 16px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Header --- */
+        .header {
+            background: linear-gradient(135deg, var(--bg-secondary), var(--bg-card));
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            backdrop-filter: blur(12px);
+        }
+        .header-logo {
+            width: 42px; height: 42px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 700; color: #fff;
+            box-shadow: 0 4px 16px rgba(59,130,246,0.35);
+        }
+        .header-text h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+        .header-text p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        .status-badge {
+            margin-left: auto;
+            display: flex; align-items: center; gap: 6px;
+            background: rgba(16,185,129,0.12);
+            color: var(--success);
+            padding: 6px 14px; border-radius: 20px;
+            font-size: 12px; font-weight: 500;
+        }
+        .status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* --- Chat Area --- */
+        .chat-container {
+            flex: 1;
+            max-width: 860px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 24px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message {
+            display: flex;
+            gap: 10px;
+            max-width: 85%;
+            animation: fadeIn 0.35s ease;
+        }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .message.bot  { align-self: flex-start; }
+
+        .msg-avatar {
+            width: 34px; height: 34px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; flex-shrink: 0; margin-top: 2px;
+        }
+        .message.user .msg-avatar { background: var(--bg-user-msg); }
+        .message.bot  .msg-avatar { background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+
+        .msg-bubble {
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            font-size: 14px;
+            line-height: 1.65;
+        }
+        .message.user .msg-bubble {
+            background: var(--bg-user-msg);
+            border-bottom-right-radius: 4px;
+            color: #fff;
+        }
+        .message.bot .msg-bubble {
+            background: var(--bg-bot-msg);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
+        }
+
+        /* --- Recommendation cards --- */
+        .recs-container {
+            margin-top: 12px;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .recs-title {
+            font-size: 12px; font-weight: 600; color: var(--accent);
+            text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;
+        }
+        .rec-card {
+            background: rgba(59,130,246,0.06);
+            border: 1px solid rgba(59,130,246,0.15);
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        .rec-card:hover {
+            background: rgba(59,130,246,0.12);
+            border-color: rgba(59,130,246,0.3);
+            transform: translateX(3px);
+        }
+        .rec-name {
+            font-size: 13px; font-weight: 500; color: var(--text-primary);
+        }
+        .rec-type {
+            font-size: 11px; padding: 3px 8px; border-radius: 6px;
+            background: rgba(139,92,246,0.15); color: #a78bfa;
+            font-weight: 500; white-space: nowrap;
+        }
+        .rec-link {
+            color: var(--accent); text-decoration: none; font-size: 12px;
+            font-weight: 500; white-space: nowrap;
+        }
+        .rec-link:hover { text-decoration: underline; }
+
+        /* --- Typing indicator --- */
+        .typing-indicator { display: flex; gap: 5px; padding: 8px 0; }
+        .typing-indicator span {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--text-muted);
+            animation: typingBounce 1.4s infinite;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typingBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+        /* --- Input area --- */
+        .input-area {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 16px;
+        }
+        .input-wrapper {
+            max-width: 860px; margin: 0 auto;
+            display: flex; gap: 10px; align-items: flex-end;
+        }
+        .input-field {
+            flex: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 18px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            min-height: 48px;
+            max-height: 140px;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .input-field::placeholder { color: var(--text-muted); }
+
+        .send-btn {
+            width: 48px; height: 48px; border-radius: 14px;
+            background: var(--accent);
+            border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .send-btn:hover { background: #2563eb; transform: scale(1.05); }
+        .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        .send-btn svg { width: 20px; height: 20px; fill: #fff; }
+
+        /* --- Welcome state --- */
+        .welcome {
+            flex: 1; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 16px; padding: 40px; text-align: center;
+        }
+        .welcome-icon {
+            width: 72px; height: 72px; border-radius: 20px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 32px;
+            box-shadow: 0 8px 32px rgba(59,130,246,0.3);
+        }
+        .welcome h2 { font-size: 22px; font-weight: 700; }
+        .welcome p { color: var(--text-secondary); font-size: 14px; max-width: 440px; line-height: 1.6; }
+        .quick-prompts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+        .quick-prompt {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 10px; padding: 10px 16px;
+            font-size: 13px; color: var(--text-secondary);
+            cursor: pointer; transition: all 0.2s;
+            font-family: inherit;
+        }
+        .quick-prompt:hover {
+            border-color: var(--accent); color: var(--text-primary);
+            background: rgba(59,130,246,0.08);
+        }
+
+        /* --- End of conversation banner --- */
+        .eoc-banner {
+            text-align: center; padding: 12px;
+            background: rgba(16,185,129,0.08);
+            border: 1px solid rgba(16,185,129,0.2);
+            border-radius: 12px;
+            font-size: 13px; color: var(--success);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-logo">S</div>
+        <div class="header-text">
+            <h1>SHL Assessment Recommender</h1>
+            <p>Powered by Gemini 2.0 Flash &middot; 377 assessments</p>
+        </div>
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            Online
+        </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="chat-container" id="chatContainer">
+        <div class="welcome" id="welcomeScreen">
+            <div class="welcome-icon">🎯</div>
+            <h2>Find the right SHL assessments</h2>
+            <p>Tell me about the role you're hiring for and I'll recommend the best SHL test solutions from our catalog of 377 assessments.</p>
+            <div class="quick-prompts">
+                <button class="quick-prompt" onclick="usePrompt(this)">I need to hire a Java developer</button>
+                <button class="quick-prompt" onclick="usePrompt(this)">Screening 500 contact centre agents</button>
+                <button class="quick-prompt" onclick="usePrompt(this)">Hiring graduate financial analysts</button>
+                <button class="quick-prompt" onclick="usePrompt(this)">Senior leadership assessment battery</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-area">
+        <div class="input-wrapper">
+            <textarea class="input-field" id="userInput" placeholder="Describe the role you're hiring for..." rows="1"
+                      onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage();}"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const welcomeScreen = document.getElementById('welcomeScreen');
+
+        let conversationHistory = [];
+        let isWaiting = false;
+
+        function usePrompt(btn) {
+            userInput.value = btn.textContent;
+            sendMessage();
+        }
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', () => {
+            userInput.style.height = 'auto';
+            userInput.style.height = Math.min(userInput.scrollHeight, 140) + 'px';
+        });
+
+        function addMessage(role, content, recommendations = [], endOfConversation = false) {
+            if (welcomeScreen) {
+                welcomeScreen.remove();
+            }
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${role === 'user' ? 'user' : 'bot'}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'msg-avatar';
+            avatar.textContent = role === 'user' ? '👤' : '🎯';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'msg-bubble';
+            bubble.textContent = content;
+
+            // Add recommendation cards
+            if (recommendations.length > 0) {
+                const recsContainer = document.createElement('div');
+                recsContainer.className = 'recs-container';
+
+                const recsTitle = document.createElement('div');
+                recsTitle.className = 'recs-title';
+                recsTitle.textContent = `${recommendations.length} Recommended Assessment${recommendations.length > 1 ? 's' : ''}`;
+                recsContainer.appendChild(recsTitle);
+
+                recommendations.forEach(rec => {
+                    const card = document.createElement('div');
+                    card.className = 'rec-card';
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'rec-name';
+                    nameSpan.textContent = rec.name;
+
+                    const typeSpan = document.createElement('span');
+                    typeSpan.className = 'rec-type';
+                    typeSpan.textContent = rec.test_type || '—';
+
+                    const link = document.createElement('a');
+                    link.className = 'rec-link';
+                    link.href = rec.url;
+                    link.target = '_blank';
+                    link.textContent = 'View →';
+
+                    card.appendChild(nameSpan);
+                    card.appendChild(typeSpan);
+                    card.appendChild(link);
+                    recsContainer.appendChild(card);
+                });
+                bubble.appendChild(recsContainer);
+            }
+
+            msgDiv.appendChild(avatar);
+            msgDiv.appendChild(bubble);
+            chatContainer.appendChild(msgDiv);
+
+            if (endOfConversation) {
+                const banner = document.createElement('div');
+                banner.className = 'eoc-banner';
+                banner.textContent = '✓ Conversation complete — shortlist confirmed';
+                chatContainer.appendChild(banner);
+            }
+
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function showTyping() {
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message bot';
+            typingDiv.id = 'typingMsg';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'msg-avatar';
+            avatar.textContent = '🎯';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'msg-bubble';
+
+            const indicator = document.createElement('div');
+            indicator.className = 'typing-indicator';
+            indicator.innerHTML = '<span></span><span></span><span></span>';
+            bubble.appendChild(indicator);
+
+            typingDiv.appendChild(avatar);
+            typingDiv.appendChild(bubble);
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function removeTyping() {
+            const el = document.getElementById('typingMsg');
+            if (el) el.remove();
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text || isWaiting) return;
+
+            isWaiting = true;
+            sendBtn.disabled = true;
+
+            // Add user message
+            addMessage('user', text);
+            conversationHistory.push({ role: 'user', content: text });
+
+            userInput.value = '';
+            userInput.style.height = 'auto';
+
+            showTyping();
+
+            try {
+                const resp = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ messages: conversationHistory }),
+                });
+                const data = await resp.json();
+
+                removeTyping();
+                addMessage('bot', data.reply, data.recommendations || [], data.end_of_conversation);
+                conversationHistory.push({ role: 'assistant', content: data.reply });
+            } catch (err) {
+                removeTyping();
+                addMessage('bot', 'Sorry, there was a connection error. Please try again.');
+            }
+
+            isWaiting = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+    </script>
+</body>
+</html>
